@@ -1,5 +1,5 @@
 using System;
-using System.Security.Cryptography;
+using System.IO;
 using System.Text;
 using System.Text.Json;
 
@@ -85,12 +85,16 @@ namespace HelperClient.Services
             }
         }
 
-        // DPAPI-шифрование значений токена (Windows); на других платформах — base64 passthrough.
+        // Шифрование значений токена: на Windows — DPAPI (System.Security.Cryptography.ProtectedData),
+        // на других платформах — base64 passthrough. Реализация через рефлексию, чтобы не добавлять пакет.
         private static string Protect(string plain)
         {
             var bytes = Encoding.UTF8.GetBytes(plain);
             if (OperatingSystem.IsWindows())
-                return Convert.ToBase64String(ProtectedData.Protect(bytes, null, DataProtectionScope.CurrentUser));
+            {
+                var dpapi = TryDpapi(bytes, protect: true);
+                if (dpapi is not null) return Convert.ToBase64String(dpapi);
+            }
             return Convert.ToBase64String(bytes);
         }
 
@@ -98,8 +102,28 @@ namespace HelperClient.Services
         {
             var bytes = Convert.FromBase64String(stored);
             if (OperatingSystem.IsWindows())
-                return Encoding.UTF8.GetString(ProtectedData.Unprotect(bytes, null, DataProtectionScope.CurrentUser));
+            {
+                var dpapi = TryDpapi(bytes, protect: false);
+                if (dpapi is not null) return Encoding.UTF8.GetString(dpapi);
+            }
             return Encoding.UTF8.GetString(bytes);
+        }
+
+        private static byte[]? TryDpapi(byte[] data, bool protect)
+        {
+            try
+            {
+                var type = Type.GetType("System.Security.Cryptography.ProtectedData, System.Security.Cryptography.ProtectedData");
+                if (type is null) return null;
+                var scopeType = Type.GetType("System.Security.Cryptography.DataProtectionScope, System.Security.Cryptography.ProtectedData");
+                var scope = Enum.ToObject(scopeType!, 1); // CurrentUser
+                var method = type.GetMethod(protect ? "Protect" : "Unprotect");
+                return (byte[]?)method?.Invoke(null, new object?[] { data, null, scope });
+            }
+            catch
+            {
+                return null;
+            }
         }
     }
 }

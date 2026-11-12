@@ -19,24 +19,41 @@ namespace HelperClient.Services
         public CategoryService(ApiClient api) => _api = api;
 
         /// <summary>
-        /// GET /HelperAPI/Category/GetAll — полный список категорий в плоском формате
-        /// (id, name, parentId, hasChildren, ConcurrencyStamp). Доступен всем пользователям.
+        /// GET /HelperAPI/Category/GetAll — категории в древовидном формате CategoryTreeResponseDto
+        /// (id, name, parentId, ConcurrencyStamp, children[]). Доступен всем пользователям.
         /// Путь формируется через ApiClient (BaseUrl + RoutePrefix из appsettings.json).
         /// </summary>
-        public async Task<IReadOnlyList<CategoryResponseDto>> GetCategoriesAsync(CancellationToken ct = default)
+        public async Task<IReadOnlyList<CategoryTreeResponseDto>> GetCategoriesAsync(CancellationToken ct = default)
         {
-            var list = await _api.GetListAsync<CategoryResponseDto>(Base + "/GetAll", ct);
+            var list = await _api.GetListAsync<CategoryTreeResponseDto>(Base + "/GetAll", ct);
             return list.AsReadOnly();
         }
 
         /// <summary>
-        /// GET /HelperAPI/Category/GetAll — категории в древовидном формате
-        /// (используется HomeViewModel для отображения «категория → элементы»).
+        /// Плоский список всех узлов дерева (корни + потомки рекурсивно),
+        /// если потребителю нужен формат CategoryResponseDto.
         /// </summary>
-        public async Task<IReadOnlyList<CategoryTreeResponseDto>> GetCategoryTreeAsync(CancellationToken ct = default)
+        public async Task<IReadOnlyList<CategoryResponseDto>> GetFlatCategoriesAsync(CancellationToken ct = default)
         {
-            var list = await _api.GetListAsync<CategoryTreeResponseDto>(Base + "/GetAll", ct);
-            return list.AsReadOnly();
+            var tree = await GetCategoriesAsync(ct);
+            var flat = new List<CategoryResponseDto>();
+            foreach (var node in tree)
+                Flatten(node, null, flat);
+            return flat.AsReadOnly();
+        }
+
+        private static void Flatten(CategoryTreeResponseDto node, int? parentId, List<CategoryResponseDto> target)
+        {
+            target.Add(new CategoryResponseDto
+            {
+                Id = node.Id,
+                Name = node.Name,
+                ParentId = parentId ?? node.ParentId,
+                HasChildren = node.Children.Count > 0,
+                ConcurrencyStamp = node.ConcurrencyStamp
+            });
+            foreach (var child in node.Children)
+                Flatten(child, node.Id, target);
         }
 
         /// <summary>

@@ -74,7 +74,7 @@ namespace HelperClient.ViewModels
             ErrorMessage = null;
             try
             {
-                var tree = await _categoriesApi.GetCategoryTreeAsync();
+                var tree = await _categoriesApi.GetCategoriesAsync();
                 Problems = BuildProblems(tree);
             }
             catch (ApiException ex)
