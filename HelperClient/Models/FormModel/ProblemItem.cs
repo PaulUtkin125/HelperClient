@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace HelperClient.Models.FormModel
 {
-    internal class ProblemItem
+    public class ProblemItem
     {
         public string Name { get; set; }
         public bool IsChecked { get; set; }

@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using HelperClient.Models.DTO.Common;
 
@@ -74,7 +75,7 @@ namespace HelperClient.Services
         }
 
         /// <summary>Выполняет запрос и возвращает разобранный ответ либо бросает ApiException.</summary>
-        private async Task<T> SendAsync<T>(HttpRequestMessage request, HttpContent? content)
+        private async Task<T> SendAsync<T>(HttpRequestMessage request, HttpContent? content, CancellationToken ct = default)
         {
             if (content is not null)
                 request.Content = content;
@@ -82,9 +83,9 @@ namespace HelperClient.Services
             HttpResponseMessage response;
             try
             {
-                response = await _http.SendAsync(request);
+                response = await _http.SendAsync(request, ct);
             }
-            catch (TaskCanceledException)
+            catch (TaskCanceledException) when (!ct.IsCancellationRequested)
             {
                 throw new ApiException((int)HttpStatusCode.RequestTimeout, null);
             }
@@ -137,11 +138,11 @@ namespace HelperClient.Services
                 if (typeof(T) == typeof(string))
                     return (T)(object)await response.Content.ReadAsStringAsync();
 
-                var stream = await response.Content.ReadAsStreamAsync();
+                var stream = await response.Content.ReadAsStreamAsync(ct);
                 if (stream.Length == 0)
                     return default!;
 
-                var result = await JsonSerializer.DeserializeAsync<T>(stream, JsonOptions);
+                var result = await JsonSerializer.DeserializeAsync<T>(stream, JsonOptions, ct);
                 return result!;
             }
         }
@@ -160,35 +161,35 @@ namespace HelperClient.Services
 
         // ============================ Публичные helpers ============================
 
-        public Task<List<T>> GetListAsync<T>(string path) =>
-            SendAsync<List<T>>(CreateRequest(HttpMethod.Get, path), null);
+        public Task<List<T>> GetListAsync<T>(string path, CancellationToken ct = default) =>
+            SendAsync<List<T>>(CreateRequest(HttpMethod.Get, path), null, ct);
 
-        public Task<T> GetAsync<T>(string path) =>
-            SendAsync<T>(CreateRequest(HttpMethod.Get, path), null);
+        public Task<T> GetAsync<T>(string path, CancellationToken ct = default) =>
+            SendAsync<T>(CreateRequest(HttpMethod.Get, path), null, ct);
 
-        public Task PostAsync(string path, object? payload = null) =>
-            SendAsync<Unit>(CreateRequest(HttpMethod.Post, path), JsonContent(payload));
+        public Task PostAsync(string path, object? payload = null, CancellationToken ct = default) =>
+            SendAsync<Unit>(CreateRequest(HttpMethod.Post, path), JsonContent(payload), ct);
 
-        public Task<T> PostAsync<T>(string path, object? payload = null) =>
-            SendAsync<T>(CreateRequest(HttpMethod.Post, path), JsonContent(payload));
+        public Task<T> PostAsync<T>(string path, object? payload = null, CancellationToken ct = default) =>
+            SendAsync<T>(CreateRequest(HttpMethod.Post, path), JsonContent(payload), ct);
 
-        public Task PutAsync(string path, object? payload = null) =>
-            SendAsync<Unit>(CreateRequest(HttpMethod.Put, path), JsonContent(payload));
+        public Task PutAsync(string path, object? payload = null, CancellationToken ct = default) =>
+            SendAsync<Unit>(CreateRequest(HttpMethod.Put, path), JsonContent(payload), ct);
 
-        public Task<T> PutAsync<T>(string path, object? payload = null) =>
-            SendAsync<T>(CreateRequest(HttpMethod.Put, path), JsonContent(payload));
+        public Task<T> PutAsync<T>(string path, object? payload = null, CancellationToken ct = default) =>
+            SendAsync<T>(CreateRequest(HttpMethod.Put, path), JsonContent(payload), ct);
 
-        public Task PatchAsync(string path, object? payload = null) =>
-            SendAsync<Unit>(CreateRequest(new HttpMethod("PATCH"), path), JsonContent(payload));
+        public Task PatchAsync(string path, object? payload = null, CancellationToken ct = default) =>
+            SendAsync<Unit>(CreateRequest(new HttpMethod("PATCH"), path), JsonContent(payload), ct);
 
-        public Task DeleteAsync(string path, object? payload = null) =>
-            SendAsync<Unit>(CreateRequest(HttpMethod.Delete, path), JsonContent(payload));
+        public Task DeleteAsync(string path, object? payload = null, CancellationToken ct = default) =>
+            SendAsync<Unit>(CreateRequest(HttpMethod.Delete, path), JsonContent(payload), ct);
 
-        public Task<byte[]> DownloadAsync(string path) =>
-            SendAsync<byte[]>(CreateRequest(HttpMethod.Get, path), null);
+        public Task<byte[]> DownloadAsync(string path, CancellationToken ct = default) =>
+            SendAsync<byte[]>(CreateRequest(HttpMethod.Get, path), null, ct);
 
-        public Task PostMultipartAsync(string path, MultipartFormDataContent form) =>
-            SendAsync<Unit>(CreateRequest(HttpMethod.Post, path), form);
+        public Task PostMultipartAsync(string path, MultipartFormDataContent form, CancellationToken ct = default) =>
+            SendAsync<Unit>(CreateRequest(HttpMethod.Post, path), form, ct);
 
         public void Dispose()
         {

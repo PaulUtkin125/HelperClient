@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("HelperClient")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+af9fd3ab0ba4705f64bc4f082214d377577e0ab7")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+829dca7ba4077178ae3b191b908ba366263b355f")]
 [assembly: System.Reflection.AssemblyProductAttribute("HelperClient")]
 [assembly: System.Reflection.AssemblyTitleAttribute("HelperClient")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

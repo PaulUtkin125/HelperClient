@@ -1,1 +1,4 @@
-.avalonia-build-tasks/
+bin/
+obj/
+*.nupkg
+/packages/

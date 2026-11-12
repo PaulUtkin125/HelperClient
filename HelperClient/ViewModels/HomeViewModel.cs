@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using HelperClient.Models.DTO.CategoryDto;
 using HelperClient.Models.DTO.Common;
 using HelperClient.Models.FormModel;
 using HelperClient.Services;
@@ -19,6 +20,7 @@ namespace HelperClient.ViewModels
     public partial class HomeViewModel : ObservableObject
     {
         private readonly ReferenceService _references;
+        private readonly CategoryService _categoriesApi;
         private readonly RequestService _requests;
         private readonly MachineService _machines;
 
@@ -51,9 +53,10 @@ namespace HelperClient.ViewModels
         [ObservableProperty]
         private bool _isAuthenticated;
 
-        public HomeViewModel(ReferenceService references, RequestService requests, MachineService machines, TokenStorage tokens)
+        public HomeViewModel(ReferenceService references, CategoryService categoriesApi, RequestService requests, MachineService machines, TokenStorage tokens)
         {
             _references = references;
+            _categoriesApi = categoriesApi;
             _requests = requests;
             _machines = machines;
             IsAuthenticated = tokens.IsAuthenticated;
@@ -71,7 +74,7 @@ namespace HelperClient.ViewModels
             ErrorMessage = null;
             try
             {
-                var tree = await _references.GetAllAsync("Category");
+                var tree = await _categoriesApi.GetCategoryTreeAsync();
                 Problems = BuildProblems(tree);
             }
             catch (ApiException ex)
@@ -92,7 +95,7 @@ namespace HelperClient.ViewModels
 
             try
             {
-                var found = await _references.SearchAsync("Category", searchString);
+                var found = await _categoriesApi.SearchCategoriesAsync(searchString);
                 Problems = BuildProblems(found);
             }
             catch (ApiException ex)
@@ -101,17 +104,20 @@ namespace HelperClient.ViewModels
             }
         }
 
-        private static ObservableCollection<ProblemCategory> BuildProblems(IEnumerable<ReferenceItemDto> categories)
+        private static ObservableCollection<ProblemCategory> BuildProblems(IEnumerable<CategoryTreeResponseDto> categories)
         {
             var collection = new ObservableCollection<ProblemCategory>();
             foreach (var category in categories.OrderBy(c => c.Name))
-            {
-                // Подэлементы берём из дерева, если сервер его возвращает; иначе категория без пунктов
-                var children = category is CategoryTreeResponseDto tree
-                    ? tree.Children.Select(c => c.Name)
-                    : Array.Empty<string>();
-                collection.Add(new ProblemCategory(category.Name, children));
-            }
+                collection.Add(new ProblemCategory(category.Name, category.Children.Select(c => c.Name)));
+            return collection;
+        }
+
+        private static ObservableCollection<ProblemCategory> BuildProblems(IEnumerable<CategoryResponseDto> categories)
+        {
+            // Плоский формат: элементы дерева недоступны — категории без подпунктов
+            var collection = new ObservableCollection<ProblemCategory>();
+            foreach (var category in categories.OrderBy(c => c.Name))
+                collection.Add(new ProblemCategory(category.Name, Array.Empty<string>()));
             return collection;
         }
 
@@ -165,7 +171,7 @@ namespace HelperClient.ViewModels
                 var machine = machines[0];
 
                 // 2. Категория: первая выбранная должна существовать в справочнике
-                var categories = await _references.SearchAsync("Category", selected[0]);
+                var categories = await _categoriesApi.SearchCategoriesAsync(selected[0]);
                 var category = categories.FirstOrDefault(c =>
                     string.Equals(c.Name, selected[0], StringComparison.OrdinalIgnoreCase));
                 if (category is null)
